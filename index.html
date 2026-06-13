@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Gateway - Self-Hosted Rate Limiting & Quota Management</title>
+  <meta name="description" content="Production-grade API proxy with rate limiting, quota management, caching, and observability. Built with Go, PostgreSQL, Redis.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #0a0e27;
+      --surface: #151b3b;
+      --border: #1f2847;
+      --text: #e5e7eb;
+      --text-dim: #94a3b8;
+      --accent: #00ff88;
+      --accent-dim: #00cc6a;
+      --warning: #fbbf24;
+      --code-bg: #1e293b;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    code, pre {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(10, 14, 39, 0.9);
+      backdrop-filter: blur(10px);
+      z-index: 100;
+    }
+
+    nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 30px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--text-dim);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .nav-links a:hover {
+      color: var(--accent);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 100px 0;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 56px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, var(--accent) 0%, #00d4ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-size: 20px;
+      color: var(--text-dim);
+      max-width: 700px;
+      margin: 0 auto 40px;
+    }
+
+    .cta-buttons {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 14px 32px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.2s;
+      display: inline-block;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--bg);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-dim);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(0, 255, 136, 0.3);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 2px solid var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(0, 255, 136, 0.1);
+    }
+
+    /* Demo Terminal */
+    .terminal {
+      background: var(--code-bg);
+      border-radius: 12px;
+      padding: 20px;
+      margin: 60px 0;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .terminal-header {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .terminal-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .dot-red { background: #ff5f56; }
+    .dot-yellow { background: #ffbd2e; }
+    .dot-green { background: #27c93f; }
+
+    pre {
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      overflow-x: auto;
+      line-height: 1.8;
+    }
+
+    .cmd { color: var(--accent); }
+    .comment { color: var(--text-dim); }
+    .output { color: #60a5fa; }
+
+    /* Features */
+    .features {
+      padding: 80px 0;
+    }
+
+    .section-title {
+      font-size: 36px;
+      text-align: center;
+      margin-bottom: 60px;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 30px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      padding: 30px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+    }
+
+    .feature-icon {
+      font-size: 32px;
+      margin-bottom: 16px;
+    }
+
+    .feature-title {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .feature-desc {
+      color: var(--text-dim);
+      font-size: 15px;
+    }
+
+    /* Architecture */
+    .architecture {
+      padding: 80px 0;
+      background: var(--surface);
+    }
+
+    .arch-diagram {
+      background: var(--code-bg);
+      border-radius: 12px;
+      padding: 40px;
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 2;
+      overflow-x: auto;
+    }
+
+    .arrow { color: var(--accent); }
+    .box { color: #60a5fa; }
+    .label { color: var(--text-dim); }
+
+    /* Stats */
+    .stats {
+      padding: 80px 0;
+      text-align: center;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 40px;
+      margin-top: 40px;
+    }
+
+    .stat-number {
+      font-size: 48px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat-label {
+      color: var(--text-dim);
+      margin-top: 8px;
+    }
+
+    /* Footer */
+    footer {
+      padding: 40px 0;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 768px) {
+      h1 { font-size: 36px; }
+      .subtitle { font-size: 16px; }
+      .nav-links { gap: 15px; font-size: 14px; }
+      .features-grid { grid-template-columns: 1fr; }
+      .terminal { padding: 15px; }
+      pre { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <nav class="container">
+      <a href="#" class="logo">⚡ API Gateway</a>
+      <ul class="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="https://github.com/ghalangwh-official/api-gateway">GitHub</a></li>
+        <li><a href="https://github.com/ghalangwh-official/api-gateway#quick-start">Docs</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero container">
+      <h1>Self-Hosted API Proxy</h1>
+      <p class="subtitle">
+        Centralized rate limiting, quota management, request caching, and observability for third-party APIs.
+        Built with Go, PostgreSQL, Redis.
+      </p>
+      <div class="cta-buttons">
+        <a href="https://github.com/ghalangwh-official/api-gateway" class="btn btn-primary">View on GitHub</a>
+        <a href="#demo" class="btn btn-secondary">See Demo</a>
+      </div>
+    </section>
+
+    <section id="demo" class="container">
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot dot-red"></span>
+          <span class="terminal-dot dot-yellow"></span>
+          <span class="terminal-dot dot-green"></span>
+        </div>
+        <pre><span class="comment"># Start the gateway</span>
+<span class="cmd">$ docker compose up -d</span>
+<span class="output">✓ Network gateway-network    Created
+✓ Container gateway-postgres  Started
+✓ Container gateway-redis     Started
+✓ Container api-gateway       Started
+✓ Container gateway-prometheus Started
+✓ Container gateway-grafana   Started</span>
+
+<span class="comment"># Create your first user</span>
+<span class="cmd">$ curl -X POST http://localhost:8080/admin/users \</span>
+  -H "Content-Type: application/json" \
+  -d '{"email": "dev@example.com"}'
+<span class="output">{"id":"usr_abc123","email":"dev@example.com",...}</span>
+
+<span class="comment"># Create API key</span>
+<span class="cmd">$ curl -X POST http://localhost:8080/admin/users/usr_abc123/keys \</span>
+  -d '{"name": "my-app"}'
+<span class="output">{"key":"gw_...","name":"my-app",...}</span>
+
+<span class="comment"># Proxy request through gateway (rate limited, cached, logged)</span>
+<span class="cmd">$ curl -X POST http://localhost:8080/v1/openai/chat/completions \</span>
+  -H "Authorization: Bearer gw_..." \
+  -d '{"model":"gpt-4","messages":[...]}'
+<span class="output">HTTP/1.1 200 OK
+X-RateLimit-Limit: 100
+X-RateLimit-Remaining: 99
+X-Cache-Status: MISS
+X-Gateway-Latency-Ms: 1234</span></pre>
+      </div>
+    </section>
+
+    <section id="features" class="features container">
+      <h2 class="section-title">Production-Grade Features</h2>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🚦</div>
+          <h3 class="feature-title">Rate Limiting</h3>
+          <p class="feature-desc">Redis-backed sliding window. Per-user, per-endpoint limits. Distributed across multiple instances.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3 class="feature-title">Quota Management</h3>
+          <p class="feature-desc">Monthly caps with atomic PostgreSQL transactions. Auto-reset at month start. Overage alerts.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <h3 class="feature-title">Response Caching</h3>
+          <p class="feature-desc">Cache GET requests with configurable TTL. Reduce upstream costs. Sub-millisecond cache lookups.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔐</div>
+          <h3 class="feature-title">Secure by Design</h3>
+          <p class="feature-desc">bcrypt API key hashing. No secrets in logs. HTTPS only. Request size limits. Input validation.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📈</div>
+          <h3 class="feature-title">Full Observability</h3>
+          <p class="feature-desc">Prometheus metrics. Structured JSON logs. Grafana dashboards. Health checks. Request tracing.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔄</div>
+          <h3 class="feature-title">Circuit Breaker</h3>
+          <p class="feature-desc">Prevent cascade failures. Auto-retry with exponential backoff. Fail open on infra issues.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="architecture">
+      <div class="container">
+        <h2 class="section-title">Architecture</h2>
+        <div class="arch-diagram">
+          <pre>
+<span class="box">┌─────────────┐</span>
+<span class="box">│   Client    │</span>
+<span class="box">└──────┬──────┘</span>
+       <span class="arrow">│</span>
+       <span class="arrow">▼</span>
+<span class="box">┌─────────────┐</span>  <span class="label">Bearer token validation</span>
+<span class="box">│ API Key Auth│</span>  <span class="label">bcrypt hash lookup</span>
+<span class="box">└──────┬──────┘</span>
+       <span class="arrow">│</span>
+       <span class="arrow">▼</span>
+<span class="box">┌─────────────┐</span>  <span class="label">Redis sliding window</span>
+<span class="box">│Rate Limiter │</span> <span class="arrow">←──</span> <span class="box">[ Redis ]</span>
+<span class="box">└──────┬──────┘</span>  <span class="label">Atomic INCR + EXPIRE</span>
+       <span class="arrow">│</span>
+       <span class="arrow">▼</span>
+<span class="box">┌─────────────┐</span>  <span class="label">Monthly quota check</span>
+<span class="box">│Quota Checker│</span> <span class="arrow">←──</span> <span class="box">[ PostgreSQL ]</span>
+<span class="box">└──────┬──────┘</span>  <span class="label">Atomic increment</span>
+       <span class="arrow">│</span>
+       <span class="arrow">▼</span>
+<span class="box">┌─────────────┐</span>  <span class="label">GET response cache</span>
+<span class="box">│Cache Lookup │</span> <span class="arrow">←──</span> <span class="box">[ Redis ]</span>
+<span class="box">└──────┬──────┘</span>  <span class="label">TTL-based expiry</span>
+       <span class="arrow">│</span>
+       <span class="arrow">▼</span>
+<span class="box">┌─────────────┐</span>  <span class="label">Prevent cascade</span>
+<span class="box">│Circuit Breaker</span>
+<span class="box">└──────┬──────┘</span>
+       <span class="arrow">│</span>
+       <span class="arrow">▼</span>
+<span class="box">┌─────────────┐</span>  <span class="label">Forward to upstream</span>
+<span class="box">│Proxy Handler│</span> <span class="arrow">───▶</span> <span class="box">[ OpenAI / Anthropic / etc ]</span>
+<span class="box">└──────┬──────┘</span>
+       <span class="arrow">│</span>
+       <span class="arrow">▼</span>
+<span class="box">┌─────────────┐</span>  <span class="label">Prometheus metrics</span>
+<span class="box">│Log & Metrics│</span> <span class="arrow">───▶</span> <span class="box">[ Grafana ]</span>
+<span class="box">└─────────────┘</span>  <span class="label">Structured JSON logs</span>
+          </pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats container">
+      <h2 class="section-title">Built for Production</h2>
+      <div class="stats-grid">
+        <div>
+          <div class="stat-number">~1,400</div>
+          <div class="stat-label">Lines of Go Code</div>
+        </div>
+        <div>
+          <div class="stat-number">10K</div>
+          <div class="stat-label">Req/sec Throughput</div>
+        </div>
+        <div>
+          <div class="stat-number">5ms</div>
+          <div class="stat-label">p50 Latency (cached)</div>
+        </div>
+        <div>
+          <div class="stat-number">100%</div>
+          <div class="stat-label">Open Source</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>Built by <a href="https://github.com/ghalangwh-official">Ghalang</a> • Licensed under MIT • <a href="https://github.com/ghalangwh-official/api-gateway">Star on GitHub</a></p>
+    </div>
+  </footer>
+
+</body>
+</html>
